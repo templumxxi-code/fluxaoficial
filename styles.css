@@ -3569,29 +3569,110 @@ body {
 .bank-balance-card {
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 1.25rem;
+    border-radius: 18px;
+    padding: 1.35rem;
     box-shadow: var(--shadow-sm);
-    transition: all 0.25s ease;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
 }
 
 .bank-balance-card:hover {
     box-shadow: var(--shadow);
-    transform: translateY(-2px);
+    transform: translateY(-4px);
 }
 
 .bank-balance-header {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1rem;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.bank-balance-tag {
+    display: inline-block;
+    margin-bottom: 0.4rem;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    background: rgba(59,130,246,0.14);
+    color: var(--balance);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
 .bank-balance-header h4 {
     margin: 0;
     color: var(--text-primary);
-    font-size: 1.1rem;
-    font-weight: 600;
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.bank-balance-total {
+    text-align: right;
+    display: grid;
+    gap: 0.2rem;
+}
+
+.bank-balance-total span {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+.bank-balance-total strong {
+    display: block;
+    color: var(--text-primary);
+    font-size: 1.5rem;
+}
+
+.bank-balance-flow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+}
+
+.bank-balance-stat {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.bank-balance-stat span {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.bank-balance-stat strong {
+    font-size: 1rem;
+    color: var(--text-primary);
+}
+
+.bank-balance-stat--in {
+    background: rgba(16,185,129,0.16);
+    border-color: rgba(16,185,129,0.22);
+}
+
+.bank-balance-stat--out {
+    background: rgba(239,68,68,0.18);
+    border-color: rgba(239,68,68,0.24);
+}
+
+.bank-balance-stat--invest {
+    background: rgba(59,130,246,0.16);
+    border-color: rgba(59,130,246,0.24);
+}
+
+.bank-balance-meta {
+    margin-top: auto;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
 }
 
 .bank-balance-amount {

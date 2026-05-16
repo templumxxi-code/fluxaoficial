@@ -24,7 +24,13 @@ function login(email, password) {
 }
 
 function redirectToDashboard() {
-    window.location.href = '/';
+    // Verificar se precisa mudar a senha
+    const authData = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || '{}');
+    if (authData.user && authData.user.must_change_password) {
+        window.location.href = '/change-password.html';
+    } else {
+        window.location.href = '/';
+    }
 }
 
 function validateEmail(email) {
@@ -77,7 +83,57 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('forgotPasswordLink').addEventListener('click', (event) => {
         event.preventDefault();
-        showError('Recuperação de senha é feita pelo Administrador central.');
+        document.getElementById('resetPasswordModal').classList.add('active');
+    });
+
+    document.getElementById('closeResetModal').addEventListener('click', () => {
+        document.getElementById('resetPasswordModal').classList.remove('active');
+    });
+
+    document.getElementById('resetPasswordModal').addEventListener('click', (event) => {
+        if (event.target.id === 'resetPasswordModal') {
+            document.getElementById('resetPasswordModal').classList.remove('active');
+        }
+    });
+
+    document.getElementById('resetPasswordForm').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const email = document.getElementById('resetEmail').value.trim();
+        const messageElement = document.getElementById('resetMessage');
+
+        if (!email) {
+            messageElement.textContent = 'Por favor, informe seu e-mail.';
+            messageElement.style.color = '#e74c3c';
+            return;
+        }
+
+        fetch('/api/password-reset-request', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ email })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success || data.message) {
+                messageElement.textContent = 'Solicitação recebida! O administrador resetará sua senha em breve.';
+                messageElement.style.color = '#27ae60';
+                document.getElementById('resetPasswordForm').reset();
+                setTimeout(() => {
+                    document.getElementById('resetPasswordModal').classList.remove('active');
+                    messageElement.textContent = '';
+                }, 2000);
+            } else {
+                messageElement.textContent = data.error || 'Erro ao solicitar reset de senha.';
+                messageElement.style.color = '#e74c3c';
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+            messageElement.textContent = 'Erro ao conectar com o servidor.';
+            messageElement.style.color = '#e74c3c';
+        });
     });
 
     document.getElementById('createAccountLink').addEventListener('click', (event) => {

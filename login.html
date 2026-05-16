@@ -66,6 +66,27 @@
                 </div>
             </div>
         </section>
+
+        <!-- Modal de Reset de Senha -->
+        <div id="resetPasswordModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Recuperar Senha</h3>
+                    <button type="button" class="modal-close" id="closeResetModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p style="color: var(--text-secondary); margin-bottom: 1rem;">Digite seu e-mail e solicite ao Administrador para resetar sua senha.</p>
+                    <form id="resetPasswordForm" novalidate>
+                        <div class="form-group">
+                            <label for="resetEmail">E-mail</label>
+                            <input type="email" id="resetEmail" placeholder="seu@fluxa.com" required>
+                        </div>
+                        <button type="submit" class="btn-primary" style="width: 100%;">Solicitar Reset de Senha</button>
+                        <p class="login-error" id="resetMessage" aria-live="polite" style="margin-top: 1rem; text-align: center;"></p>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
     <script defer src="auth.js"></script>
     <script defer src="login.js"></script>

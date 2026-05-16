@@ -164,8 +164,8 @@ function loadDataFromAPI() {
                 descricao: item.descricao || item.description,
                 valor: parseFloat(item.amount ?? item.valor) || 0,
                 categoria: item.category || item.categoria || 'outros',
-                tipo: item.tipo || item.category || item.recorrencia || 'eventual',
-                natureza: item.natureza || item.natureza || 'variavel',
+                tipo: item.tipo || item.recorrencia || 'eventual',
+                natureza: item.natureza || 'variavel',
                 centroId: item.centro_id || item.centroId || 'default'
             }));
         appState.investimentos = financialData
@@ -184,7 +184,12 @@ function loadDataFromAPI() {
             id: center.id.toString(),
             nome: center.name,
             type: center.type,
-            balance: center.balance
+            balance: center.balance,
+            descricao: center.description || center.descricao || '',
+            orcamento: parseFloat(center.orcamento ?? center.orcamento ?? 0) || 0,
+            alertaPercentual: parseFloat(center.alerta_percentual ?? center.alertaPercentual ?? 90) || 90,
+            meta: parseFloat(center.meta ?? 0) || 0,
+            banco: center.banco || ''
         }));
 
         console.log('✅ Data organized:', {
@@ -204,14 +209,25 @@ function loadDataFromAPI() {
 }
 
 function saveFinancialData(type, data) {
+    let categoryValue = data.category || data.categoria || '';
+    if (type === 'receita') {
+        categoryValue = data.categoria || data.category || data.tipo || '';
+    } else if (type === 'despesa') {
+        categoryValue = data.categoria || data.category || '';
+    } else if (type === 'investimento') {
+        categoryValue = data.tipo || data.category || data.categoria || '';
+    }
+
     const apiData = {
         type,
-        category: data.tipo || data.categoria || data.category,
+        category: categoryValue,
         amount: parseFloat(String(data.valorInvestido ?? data.valor ?? data.amount).replace(',', '.')) || 0,
         rendimento: parseFloat(String(data.rendimento ?? 0).replace(',', '.')) || 0,
         date: data.data || data.date,
         description: data.descricao || data.description,
-        centro_id: data.centroId || 'default'
+        centro_id: data.centroId || 'default',
+        recorrencia: data.tipo || data.recorrencia || 'eventual',
+        natureza: data.natureza || 'variavel'
     };
 
     return apiRequest('/api/financial-data', {
@@ -228,14 +244,25 @@ function saveFinancialData(type, data) {
 }
 
 function updateFinancialData(id, type, data) {
+    let categoryValue = data.category || data.categoria || '';
+    if (type === 'receita') {
+        categoryValue = data.categoria || data.category || data.tipo || '';
+    } else if (type === 'despesa') {
+        categoryValue = data.categoria || data.category || '';
+    } else if (type === 'investimento') {
+        categoryValue = data.tipo || data.category || data.categoria || '';
+    }
+
     const apiData = {
         type,
-        category: data.tipo || data.categoria || data.category,
+        category: categoryValue,
         amount: parseFloat(String(data.valorInvestido ?? data.valor ?? data.amount).replace(',', '.')) || 0,
         rendimento: parseFloat(String(data.rendimento ?? 0).replace(',', '.')) || 0,
         date: data.data || data.date,
         description: data.descricao || data.description,
-        centro_id: data.centroId || 'default'
+        centro_id: data.centroId || 'default',
+        recorrencia: data.tipo || data.recorrencia || 'eventual',
+        natureza: data.natureza || 'variavel'
     };
 
     return apiRequest(`/api/financial-data/${id}`, {
@@ -261,31 +288,62 @@ function saveCentroFinanceiro(data) {
     const apiData = {
         name: data.nome,
         type: data.type || 'conta',
-        balance: data.balance || 0
+        balance: data.balance || 0,
+        description: data.descricao || '',
+        orcamento: parseFloat(String(data.orcamento || 0).replace(',', '.')) || 0,
+        alertaPercentual: parseFloat(String(data.alertaPercentual || 90).replace(',', '.')) || 90,
+        meta: parseFloat(String(data.meta || 0).replace(',', '.')) || 0,
+        banco: data.banco || ''
     };
 
     return apiRequest('/api/financial-centers', {
         method: 'POST',
         body: JSON.stringify(apiData)
-    }).then(res => res.json());
+    }).then(res => {
+        if (!res.ok) {
+            return res.json().then(err => {
+                throw new Error(err.error || 'Erro ao salvar centro financeiro');
+            });
+        }
+        return res.json();
+    });
 }
 
 function updateCentroFinanceiro(id, data) {
     const apiData = {
         name: data.nome,
-        type: data.type,
-        balance: data.balance
+        type: data.type || 'conta',
+        balance: data.balance || 0,
+        description: data.descricao || '',
+        orcamento: parseFloat(String(data.orcamento || 0).replace(',', '.')) || 0,
+        alertaPercentual: parseFloat(String(data.alertaPercentual || 90).replace(',', '.')) || 90,
+        meta: parseFloat(String(data.meta || 0).replace(',', '.')) || 0,
+        banco: data.banco || ''
     };
 
     return apiRequest(`/api/financial-centers/${id}`, {
         method: 'PUT',
         body: JSON.stringify(apiData)
+    }).then(res => {
+        if (!res.ok) {
+            return res.json().then(err => {
+                throw new Error(err.error || 'Erro ao atualizar centro financeiro');
+            });
+        }
+        return res.json();
     });
 }
 
 function deleteCentroFinanceiro(id) {
     return apiRequest(`/api/financial-centers/${id}`, {
         method: 'DELETE'
+    }).then(res => {
+        if (!res.ok) {
+            return res.json().then(err => {
+                throw new Error(err.error || 'Erro ao excluir centro financeiro');
+            });
+        }
+        return res.json();
     });
 }
 
@@ -1233,7 +1291,10 @@ function initializeNavigation() {
             document.querySelectorAll('.tab-content').forEach(content => {
                 content.classList.remove('active');
             });
-            document.getElementById(tab).classList.add('active');
+            const tabContent = document.getElementById(tab);
+            if (tabContent) {
+                tabContent.classList.add('active');
+            }
             
             // Atualizar dados específicos da aba
             if (tab === 'receitas') renderReceitas();
@@ -1346,7 +1407,10 @@ function initializeModals() {
 function openModal(modalId) {
     syncDateInputsWithSelectedMonth(true);
     syncCenterInputsWithSelectedCentro();
-    document.getElementById(modalId).classList.add('active');
+    const modal = document.getElementById(modalId);
+    if (modal) {
+        modal.classList.add('active');
+    }
 }
 
 function closeAllModals() {
@@ -1540,7 +1604,8 @@ function initializeForms() {
             descricao: document.getElementById('centroDescricao').value.trim(),
             orcamento: parseFloat(document.getElementById('centroOrcamento').value) || 0,
             alertaPercentual: parseFloat(document.getElementById('centroAlertaPercentual').value) || 90,
-            meta: 0
+            meta: 0,
+            banco: document.getElementById('centroBanco') ? document.getElementById('centroBanco').value.trim() : ''
         };
         if (!centroData.nome) {
             alert('Nome do centro é obrigatório.');
@@ -1551,7 +1616,11 @@ function initializeForms() {
             updateCentroFinanceiro(id, centroData) :
             saveCentroFinanceiro(centroData);
 
-        savePromise.then(() => {
+        savePromise.then((result) => {
+            if (!id && result && result.id) {
+                centroData.id = result.id.toString();
+            }
+
             const existingIndex = appState.centrosFinanceiros.findIndex(c => c.id === centroData.id);
             if (existingIndex >= 0) {
                 appState.centrosFinanceiros[existingIndex] = centroData;
@@ -1741,6 +1810,7 @@ function updateDashboard() {
 
     // Atualizar painéis detalhados por centro
     renderCenterPanels();
+    renderBankBalances();
     
     // Atualizar Resumo Mensal
     updateMonthlySummary();
@@ -1941,6 +2011,78 @@ function renderCenterPanels() {
             </div>
         `;
     }).join('');
+}
+
+function renderBankBalances() {
+    const grid = document.getElementById('bankBalancesGrid');
+    if (!grid) return;
+
+    if (!appState.centrosFinanceiros.length) {
+        grid.innerHTML = '<div class="empty-center-panel">Nenhum banco cadastrado ainda.</div>';
+        return;
+    }
+
+    const balancesByBank = appState.centrosFinanceiros.reduce((acc, centro) => {
+        const bankName = centro.banco && centro.banco.trim() ? centro.banco.trim() : 'Sem banco';
+        const receitas = appState.receitas
+            .filter(item => item.centroId === centro.id)
+            .reduce((sum, item) => sum + (item.valor || 0), 0);
+        const despesas = appState.despesas
+            .filter(item => item.centroId === centro.id)
+            .reduce((sum, item) => sum + (item.valor || 0), 0);
+        const investimentos = appState.investimentos
+            .filter(item => item.centroId === centro.id)
+            .reduce((sum, item) => sum + (item.valorInvestido || 0), 0);
+        const initialBalance = parseFloat(centro.balance || 0) || 0;
+        const centerSaldo = initialBalance + receitas - despesas - investimentos;
+
+        if (!acc[bankName]) {
+            acc[bankName] = { total: 0, count: 0, receitas: 0, despesas: 0, investimentos: 0 };
+        }
+
+        acc[bankName].total += centerSaldo;
+        acc[bankName].receitas += receitas;
+        acc[bankName].despesas += despesas;
+        acc[bankName].investimentos += investimentos;
+        acc[bankName].count += 1;
+        return acc;
+    }, {});
+
+    const cards = Object.entries(balancesByBank).map(([bankName, info]) => {
+        return `
+            <div class="bank-balance-card">
+                <div class="bank-balance-header">
+                    <div>
+                        <span class="bank-balance-tag">Fluxo de Caixa</span>
+                        <h4>${capitalize(bankName)}</h4>
+                    </div>
+                    <div class="bank-balance-total">
+                        <span>Saldo</span>
+                        <strong>${formatCurrency(info.total)}</strong>
+                    </div>
+                </div>
+
+                <div class="bank-balance-flow">
+                    <div class="bank-balance-stat bank-balance-stat--in">
+                        <span>Entrada</span>
+                        <strong>${formatCurrency(info.receitas)}</strong>
+                    </div>
+                    <div class="bank-balance-stat bank-balance-stat--out">
+                        <span>Saída</span>
+                        <strong>${formatCurrency(info.despesas)}</strong>
+                    </div>
+                    <div class="bank-balance-stat bank-balance-stat--invest">
+                        <span>Invest.</span>
+                        <strong>${formatCurrency(info.investimentos)}</strong>
+                    </div>
+                </div>
+
+                <div class="bank-balance-meta">${info.count} centro(s) vinculados</div>
+            </div>
+        `;
+    });
+
+    grid.innerHTML = cards.join('') || '<div class="empty-center-panel">Nenhum saldo disponível nos bancos.</div>';
 }
 
 // Atualizar Resumo Mensal
@@ -2809,29 +2951,31 @@ function renderDespesas() {
     const filterRecorrencia = document.getElementById('filterRecorrencia').value;
     const filterNatureza = document.getElementById('filterNaturezaDespesa').value;
     
-    let despesas = appState.despesas;
+    let despesasBase = appState.despesas;
     
     // Filtrar por centro selecionado na aba de despesas
     if (appState.selectedDespesasCentroId && appState.selectedDespesasCentroId !== 'all') {
-        despesas = despesas.filter(d => d.centroId === appState.selectedDespesasCentroId);
+        despesasBase = despesasBase.filter(d => d.centroId === appState.selectedDespesasCentroId);
     }
     
+    // Despesas exibidas na tabela levam em conta todos os filtros
+    let despesasTabela = despesasBase;
     if (filterCategoria !== 'todos') {
-        despesas = despesas.filter(d => d.categoria === filterCategoria);
+        despesasTabela = despesasTabela.filter(d => d.categoria === filterCategoria);
     }
     
     if (filterRecorrencia !== 'todos') {
-        despesas = despesas.filter(d => d.tipo === filterRecorrencia);
+        despesasTabela = despesasTabela.filter(d => d.tipo === filterRecorrencia);
     }
     
     if (filterNatureza !== 'todos') {
-        despesas = despesas.filter(d => d.natureza === filterNatureza);
+        despesasTabela = despesasTabela.filter(d => d.natureza === filterNatureza);
     }
     
     const tbody = document.getElementById('despesasTableBody');
     tbody.innerHTML = '';
     
-    despesas.sort((a, b) => new Date(b.data) - new Date(a.data)).forEach(despesa => {
+    despesasTabela.sort((a, b) => new Date(b.data) - new Date(a.data)).forEach(despesa => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td>${formatDate(despesa.data)}</td>
@@ -2859,8 +3003,19 @@ function renderDespesas() {
     });
     
     // Gráfico de Distribuição de Despesas Premium
+    let despesasGrafico = despesasBase;
+    if (filterCategoria !== 'todos') {
+        despesasGrafico = despesasGrafico.filter(d => d.categoria === filterCategoria);
+    }
+    if (filterRecorrencia !== 'todos') {
+        despesasGrafico = despesasGrafico.filter(d => d.tipo === filterRecorrencia);
+    }
+    if (filterNatureza !== 'todos') {
+        despesasGrafico = despesasGrafico.filter(d => d.natureza === filterNatureza);
+    }
+
     const despesasPorCategoria = {};
-    despesas.forEach(d => {
+    despesasGrafico.forEach(d => {
         despesasPorCategoria[d.categoria] = (despesasPorCategoria[d.categoria] || 0) + d.valor;
     });
     
@@ -3543,6 +3698,7 @@ function editCentro(id) {
     document.getElementById('modalCentroTitle').textContent = 'Editar Centro Financeiro';
     document.getElementById('centroId').value = centro.id;
     document.getElementById('centroNome').value = centro.nome;
+    document.getElementById('centroBanco').value = centro.banco || '';
     document.getElementById('centroDescricao').value = centro.descricao || '';
     document.getElementById('centroOrcamento').value = centro.orcamento || '';
     document.getElementById('centroAlertaPercentual').value = centro.alertaPercentual || 90;
@@ -3554,19 +3710,23 @@ function deleteCentro(id) {
     const centro = appState.centrosFinanceiros.find(c => c.id === id);
     if (!centro) return;
 
-    backupDeletedCenters([centro]);
-    appState.centrosFinanceiros = appState.centrosFinanceiros.filter(c => c.id !== id);
-    appState.receitas = appState.receitas.filter(r => r.centroId !== id);
-    appState.despesas = appState.despesas.filter(d => d.centroId !== id);
-    appState.investimentos = appState.investimentos.filter(i => i.centroId !== id);
+    deleteCentroFinanceiro(id).then(() => {
+        backupDeletedCenters([centro]);
+        appState.centrosFinanceiros = appState.centrosFinanceiros.filter(c => c.id !== id);
+        appState.receitas = appState.receitas.filter(r => r.centroId !== id);
+        appState.despesas = appState.despesas.filter(d => d.centroId !== id);
+        appState.investimentos = appState.investimentos.filter(i => i.centroId !== id);
 
-    if (appState.selectedCentroId === id) {
-        appState.selectedCentroId = 'all';
-    }
-    saveToLocalStorage();
-    updateUndoButtonState();
-    updateDashboard();
-    renderAllData();
+        if (appState.selectedCentroId === id) {
+            appState.selectedCentroId = 'all';
+        }
+        updateUndoButtonState();
+        updateDashboard();
+        renderAllData();
+    }).catch(error => {
+        console.error('Erro ao excluir centro financeiro:', error);
+        alert('Não foi possível excluir o centro financeiro. Tente novamente.');
+    });
 }
 
 // Exportar Relatórios
@@ -4386,6 +4546,7 @@ function initializeUserManagement() {
         adminSection.style.display = 'block';
         lockedSection.style.display = 'none';
         populateUserList();
+        loadPasswordResetRequests();
         setupUserCreateForm();
     } else {
         if (navConfigLabel) navConfigLabel.textContent = 'Configurações';
@@ -4419,31 +4580,53 @@ function populateUserList() {
 
     apiRequest('/api/users').then(response => response.json()).then(users => {
         const currentUser = getCurrentUser();
+        const activeUsers = users.filter(user => user.is_active);
 
-        container.innerHTML = users.map(user => {
+        if (activeUsers.length === 0) {
+            container.innerHTML = '<p>Nenhum usuário ativo cadastrado.</p>';
+            return;
+        }
+
+        container.innerHTML = activeUsers.map(user => {
             const isCurrent = currentUser && currentUser.id === user.id;
             const statusClass = user.is_active ? 'status-active' : 'status-inactive';
             const statusText = user.is_active ? 'Ativo' : 'Inativo';
             const lifetimeText = user.is_lifetime ? 'Vitalício' : 'Padrão';
+
+            const paymentStatus = user.is_paid ? 'Pago' : 'Não pago';
+            const paymentClass = user.is_paid ? 'status-paid' : 'status-unpaid';
+            const validUntilText = user.plan_valid_until ? formatDate(user.plan_valid_until) : 'Sem vigência';
 
             return `
                 <div class="user-item ${isCurrent ? 'user-current' : ''}">
                     <div class="user-info">
                         <strong>${user.name}</strong>
                         <span>${user.email}</span>
+                        <span>${user.phone ? `Tel: ${user.phone}` : 'Telefone não informado'}</span>
+                        <span>${user.cpf ? `CPF: ${user.cpf}` : 'CPF não informado'}</span>
+                        <span>${user.role === 'admin' ? 'Administrador' : 'Usuário'}</span>
+                        <span class="user-plan">Vigência: ${validUntilText}</span>
                         <div class="user-status">
                             <span class="status-badge ${statusClass}">${statusText}</span>
+                            <span class="status-badge ${paymentClass}">${paymentStatus}</span>
                             <span class="lifetime-badge">${lifetimeText}</span>
                         </div>
                     </div>
                     <div class="user-controls">
-                        <small>${user.role === 'admin' ? 'Administrador' : 'Usuário'}</small>
                         <small>${new Date(user.created_at).toLocaleDateString('pt-BR')}</small>
                         <div class="user-actions">
                             <button class="btn-small ${user.is_active ? 'btn-danger' : 'btn-success'}"
                                     onclick="toggleUserStatus(${user.id}, ${user.is_active})"
                                     ${isCurrent ? 'disabled' : ''}>
                                 ${user.is_active ? 'Desativar' : 'Ativar'}
+                            </button>
+                            <button class="btn-small ${user.is_paid ? 'btn-secondary' : 'btn-primary'}"
+                                    onclick="toggleUserPayment(${user.id}, ${user.is_paid})"
+                                    ${isCurrent ? 'disabled' : ''}>
+                                ${user.is_paid ? 'Marcar não pago' : 'Marcar pago'}
+                            </button>
+                            <button class="btn-small btn-danger" onclick="deleteUser(${user.id})" ${isCurrent ? 'disabled' : ''}>
+                                Excluir login
                             </button>
                         </div>
                     </div>
@@ -4456,13 +4639,141 @@ function populateUserList() {
     });
 }
 
+function toggleUserStatus(userId, isActive) {
+    apiRequest(`/api/users/${userId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ is_active: !isActive })
+    }).then(response => {
+        if (!response.ok) {
+            return response.json().then(data => { throw new Error(data.error || 'Erro ao atualizar status de usuário'); });
+        }
+        return response.json();
+    }).then(() => {
+        populateUserList();
+    }).catch(error => {
+        console.error('Erro ao atualizar status de usuário:', error);
+        alert(error.message);
+    });
+}
+
+function toggleUserPayment(userId, isPaid) {
+    apiRequest(`/api/users/${userId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ is_paid: !isPaid })
+    }).then(response => {
+        if (!response.ok) {
+            return response.json().then(data => { throw new Error(data.error || 'Erro ao atualizar status de pagamento'); });
+        }
+        return response.json();
+    }).then(() => {
+        populateUserList();
+    }).catch(error => {
+        console.error('Erro ao atualizar status de pagamento:', error);
+        alert(error.message);
+    });
+}
+
+function deleteUser(userId) {
+    if (!confirm('⚠️ ATENÇÃO: Você está prestes a excluir PERMANENTEMENTE este login!\n\nEsta ação não pode ser desfeita e os dados do usuário serão removidos completamente.\n\nDeseja continuar?')) {
+        return;
+    }
+    
+    if (!confirm('Tem absoluta certeza? Confirme novamente para excluir permanentemente.')) {
+        return;
+    }
+
+    apiRequest(`/api/users/${userId}`, {
+        method: 'DELETE'
+    }).then(response => {
+        if (!response.ok) {
+            return response.json().then(data => { throw new Error(data.error || 'Erro ao excluir usuário'); });
+        }
+        return response.json();
+    }).then(() => {
+        alert('Usuário excluído permanentemente com sucesso!\n\nAgora você pode criar um novo login com o mesmo email.');
+        populateUserList();
+        loadPasswordResetRequests();
+    }).catch(error => {
+        console.error('Erro ao excluir usuário:', error);
+        alert(error.message);
+    });
+}
+
+function loadPasswordResetRequests() {
+    const container = document.getElementById('passwordResetRequestsList');
+    const containerWrapper = document.getElementById('passwordResetRequestsContainer');
+    if (!container || !containerWrapper) return;
+
+    apiRequest('/api/password-reset-requests').then(response => response.json()).then(requests => {
+        if (requests.length === 0) {
+            containerWrapper.style.display = 'none';
+            return;
+        }
+
+        containerWrapper.style.display = 'block';
+        container.innerHTML = requests.map(request => {
+            const requestTime = new Date(request.requestedAt).toLocaleString('pt-BR');
+            return `
+                <div class="user-item">
+                    <div class="user-info">
+                        <strong>${request.userName}</strong>
+                        <span>${request.email}</span>
+                        <span>Solicitado em: ${requestTime}</span>
+                    </div>
+                    <div class="user-controls">
+                        <button class="btn-small btn-primary" onclick="resetUserPassword(${request.id})">
+                            Resetar Senha
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }).catch(error => {
+        console.error('Erro ao carregar solicitações de reset:', error);
+        containerWrapper.style.display = 'none';
+    });
+}
+
+function resetUserPassword(userId) {
+    apiRequest(`/api/reset-user-password/${userId}`, {
+        method: 'PUT'
+    }).then(response => response.json()).then(data => {
+        if (data.success) {
+            const tempPassword = data.tempPassword;
+            alert(
+                `✅ Senha resetada com sucesso!\n\n` +
+                `Senha temporária: ${tempPassword}\n\n` +
+                `⚠️ ${data.instructions}`
+            );
+            // Copiar para a área de transferência
+            navigator.clipboard.writeText(tempPassword).then(() => {
+                console.log('Senha copiada para a área de transferência');
+            });
+            loadPasswordResetRequests();
+            populateUserList();
+        } else {
+            alert(data.error || 'Erro ao resetar senha');
+        }
+    }).catch(error => {
+        console.error('Erro ao resetar senha:', error);
+        alert('Erro ao resetar senha: ' + error.message);
+    });
+}
+
 function setupUserCreateForm() {
     const form = document.getElementById('userCreateForm');
     if (!form || form.dataset.initialized === 'true') return;
 
     const nameInput = document.getElementById('newUserName');
     const emailInput = document.getElementById('newUserEmail');
+    const cpfInput = document.getElementById('newUserCPF');
+    const phoneInput = document.getElementById('newUserPhone');
+    const roleSelect = document.getElementById('newUserRole');
+    const planValidUntilInput = document.getElementById('newUserPlanValidUntil');
+    const isPaidCheckbox = document.getElementById('newUserIsPaid');
     const passwordInput = document.getElementById('newUserPassword');
+    const generatePasswordBtn = document.getElementById('generateUserPasswordBtn');
+    const generatedPasswordNotice = document.getElementById('generatedPasswordNotice');
     const messageElement = document.getElementById('userCreateMessage');
 
     form.addEventListener('submit', (event) => {
@@ -4471,16 +4782,33 @@ function setupUserCreateForm() {
 
         const name = nameInput.value.trim();
         const email = emailInput.value.trim();
-        const password = passwordInput.value.trim();
+        const cpf = cpfInput.value.trim();
+        const phone = phoneInput.value.trim();
+        const role = roleSelect.value;
+        const planValidUntil = planValidUntilInput.value || null;
+        const isPaid = isPaidCheckbox.checked;
+        let password = passwordInput.value.trim();
 
-        if (!name || !email || !password) {
-            messageElement.textContent = 'Preencha todos os campos para registrar o novo usuário.';
+        messageElement.style.color = 'var(--error-color)';
+
+        if (!name || !email) {
+            messageElement.textContent = 'Preencha o nome e o e-mail do novo usuário.';
             return;
         }
 
         if (!isValidEmail(email)) {
             messageElement.textContent = 'Informe um e-mail válido para o novo usuário.';
             return;
+        }
+
+        if (cpf && !isValidCPF(cpf)) {
+            messageElement.textContent = 'CPF inválido. Verifique os números e tente novamente.';
+            return;
+        }
+
+        if (!password) {
+            password = generateStrongPassword(12);
+            generatedPasswordNotice.textContent = `Senha gerada automaticamente: ${password} — copie e repasse com segurança ao usuário.`;
         }
 
         if (password.length < 8) {
@@ -4490,7 +4818,7 @@ function setupUserCreateForm() {
 
         apiRequest('/api/users', {
             method: 'POST',
-            body: JSON.stringify({ name, email, password })
+            body: JSON.stringify({ name, email, password, role, phone, cpf, is_paid: isPaid, plan_valid_until: planValidUntil })
         }).then(response => {
             if (response.ok) {
                 return response.json();
@@ -4499,9 +4827,11 @@ function setupUserCreateForm() {
             }
         }).then(() => {
             populateUserList();
+            loadPasswordResetRequests();
             form.reset();
             messageElement.textContent = 'Usuário criado com sucesso!';
             messageElement.style.color = 'var(--success-color)';
+            generatedPasswordNotice.textContent = '';
         }).catch(error => {
             console.error('Erro ao criar usuário:', error);
             messageElement.textContent = error.message;
@@ -4509,7 +4839,23 @@ function setupUserCreateForm() {
         });
     });
 
+    generatePasswordBtn.addEventListener('click', () => {
+        const password = generateStrongPassword(12);
+        passwordInput.value = password;
+        generatedPasswordNotice.textContent = `Senha forte gerada: ${password} — registre essa senha e entregue ao usuário com segurança.`;
+        messageElement.textContent = '';
+    });
+
     form.dataset.initialized = 'true';
+}
+
+function generateStrongPassword(length = 12) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;:,.<>?';
+    let password = '';
+    for (let i = 0; i < length; i++) {
+        password += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return password;
 }
 
 // Validar Email

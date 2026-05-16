@@ -84,13 +84,6 @@
                     </svg>
                     <span>Configurações</span>
                 </button>
-
-                <button class="nav-item admin-only" data-tab="admin" aria-label="Administração" style="display: none;">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path d="M12 1l3 6h6l-5 5 2 7-6-4-6 4 2-7-5-5h6z"/>
-                    </svg>
-                    <span>Admin</span>
-                </button>
             </nav>
             
             <div class="sidebar-footer">
@@ -415,11 +408,11 @@
                     </div>
                 </div>
 
-                <!-- Saldos por Banco -->
+                <!-- Fluxo de Caixa por Banco -->
                 <div class="bank-balances-section">
                     <div class="section-header">
-                        <h3>💰 Saldos por Banco</h3>
-                        <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Veja quanto dinheiro está alocado em cada banco pelo centro financeiro cadastrado</p>
+                        <h3>💰 Fluxo de Caixa por Banco</h3>
+                        <p>Visualize entradas, saídas e saldo líquido por cada banco ligado aos seus centros financeiros.</p>
                     </div>
                     <div class="bank-balances-grid" id="bankBalancesGrid">
                         <!-- Será preenchido dinamicamente -->
@@ -754,9 +747,37 @@
                                 <input type="email" id="newUserEmail" class="config-input" placeholder="usuario@fluxa.com" required>
                             </div>
                             <div class="form-row">
-                                <label for="newUserPassword">Senha</label>
-                                <input type="password" id="newUserPassword" class="config-input" placeholder="Mínimo 8 caracteres" required>
+                                <label for="newUserCPF">CPF</label>
+                                <input type="text" id="newUserCPF" class="config-input" placeholder="000.000.000-00">
                             </div>
+                            <div class="form-row">
+                                <label for="newUserPhone">Telefone</label>
+                                <input type="tel" id="newUserPhone" class="config-input" placeholder="(00) 00000-0000">
+                            </div>
+                            <div class="form-row">
+                                <label for="newUserRole">Perfil</label>
+                                <select id="newUserRole" class="config-input">
+                                    <option value="user" selected>Usuário</option>
+                                    <option value="admin">Administrador</option>
+                                </select>
+                            </div>
+                            <div class="form-row">
+                                <label for="newUserPlanValidUntil">Vigência do plano</label>
+                                <input type="date" id="newUserPlanValidUntil" class="config-input">
+                            </div>
+                            <div class="form-row">
+                                <label for="newUserIsPaid" class="checkbox-label">
+                                    <input type="checkbox" id="newUserIsPaid"> Pago
+                                </label>
+                            </div>
+                            <div class="form-row password-row">
+                                <label for="newUserPassword">Senha</label>
+                                <div class="password-field-group">
+                                    <input type="password" id="newUserPassword" class="config-input" placeholder="Mínimo 8 caracteres">
+                                    <button type="button" class="btn-secondary" id="generateUserPasswordBtn">Gerar senha forte</button>
+                                </div>
+                            </div>
+                            <p class="user-password-note" id="generatedPasswordNotice"></p>
                             <button type="submit" class="btn-primary">Criar novo login</button>
                             <p class="login-error" id="userCreateMessage" aria-live="polite"></p>
                         </form>
@@ -764,6 +785,11 @@
                         <div class="user-list">
                             <h4>Usuários cadastrados</h4>
                             <div id="userListContainer"></div>
+                        </div>
+
+                        <div class="user-list" id="passwordResetRequestsContainer" style="display: none; margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--border-color);">
+                            <h4>🔐 Solicitações de Reset de Senha</h4>
+                            <div id="passwordResetRequestsList"></div>
                         </div>
 
                         <button class="btn-secondary" id="logoutBtn">Sair do Fluxa</button>

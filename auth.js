@@ -41,6 +41,8 @@ function requireAdmin() {
 function apiRequest(url, options = {}) {
     const token = getToken();
     if (!token) {
+        clearAuthState();
+        window.location.href = '/login';
         throw new Error('Não autenticado');
     }
 
@@ -51,6 +53,13 @@ function apiRequest(url, options = {}) {
             'Content-Type': 'application/json',
             ...options.headers,
         },
+    }).then(res => {
+        if (res.status === 401 || res.status === 403) {
+            clearAuthState();
+            window.location.href = '/login';
+            throw new Error('Sessão expirada ou token inválido');
+        }
+        return res;
     });
 }
 

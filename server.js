@@ -4,6 +4,7 @@ const bodyParser = require('body-parser');
 const jwt = require('jsonwebtoken');
 const dotenv = require('dotenv');
 const db = require('./database');
+const nodemailer = require('nodemailer');
 
 // Carregar variáveis de ambiente
 dotenv.config();
@@ -82,7 +83,8 @@ app.post('/api/login', (req, res) => {
                 id: user.id,
                 email: user.email,
                 role: user.role,
-                name: user.name
+                name: user.name,
+                must_change_password: user.must_change_password || false
             }
         });
     });
@@ -109,15 +111,15 @@ app.get('/api/users', authenticateToken, requireAdmin, (req, res) => {
 });
 
 app.post('/api/users', authenticateToken, requireAdmin, (req, res) => {
-    const { email, password, name, role = 'user' } = req.body;
+    const { email, password, name, role = 'user', phone, cpf, is_paid = false, plan_valid_until = null } = req.body;
 
     if (!email || !password || !name) {
         return res.status(400).json({ error: 'Email, senha e nome são obrigatórios' });
     }
 
-    db.createUser({ email, password, name, role }, (err, userId) => {
+    db.createUser({ email, password, name, role, phone, cpf, is_paid, plan_valid_until }, (err, userId) => {
         if (err) {
-            if (err.message.includes('UNIQUE constraint failed')) {
+            if (err.message.includes('UNIQUE constraint failed') || err.message.includes('duplicate key')) {
                 return res.status(409).json({ error: 'Email já cadastrado' });
             }
             return res.status(500).json({ error: 'Erro ao criar usuário' });
@@ -129,9 +131,9 @@ app.post('/api/users', authenticateToken, requireAdmin, (req, res) => {
 
 app.put('/api/users/:id', authenticateToken, requireAdmin, (req, res) => {
     const { id } = req.params;
-    const { name, role, is_active } = req.body;
+    const { name, role, is_active, phone, cpf, is_paid, plan_valid_until } = req.body;
 
-    db.updateUser(id, { name, role, is_active }, (err) => {
+    db.updateUser(id, { name, role, is_active, phone, cpf, is_paid, plan_valid_until }, (err) => {
         if (err) {
             return res.status(500).json({ error: 'Erro ao atualizar usuário' });
         }
@@ -150,7 +152,209 @@ app.delete('/api/users/:id', authenticateToken, requireAdmin, (req, res) => {
     });
 });
 
-// Rotas de dados financeiros
+// Armazenar solicitações de reset de senha em memória
+const passwordResetRequests = [];
+
+// Configurar transporte de e-mail via Nodemailer (SMTP)
+let mailTransporter = null;
+const SMTP_HOST = process.env.SMTP_HOST;
+const SMTP_PORT = process.env.SMTP_PORT;
+const SMTP_USER = process.env.SMTP_USER;
+const SMTP_PASS = process.env.SMTP_PASS;
+const EMAIL_FROM = process.env.EMAIL_FROM || 'no-reply@fluxa.com';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || null;
+
+if (SMTP_HOST && SMTP_PORT && SMTP_USER && SMTP_PASS) {
+    mailTransporter = nodemailer.createTransport({
+        host: SMTP_HOST,
+        port: parseInt(SMTP_PORT, 10),
+        secure: SMTP_PORT == 465, // true for 465, false for other ports
+        auth: {
+            user: SMTP_USER,
+            pass: SMTP_PASS
+        }
+    });
+
+    // Verificar transporte
+    mailTransporter.verify().then(() => {
+        console.log('SMTP conectado e pronto para enviar e-mails');
+    }).catch(err => {
+        console.error('Falha ao conectar SMTP:', err.message || err);
+        mailTransporter = null;
+    });
+}
+
+function sendEmail(to, subject, text, html) {
+    if (!mailTransporter) {
+        console.warn('Transportador de e-mail não configurado. E-mail não enviado:', subject);
+        return Promise.resolve(false);
+    }
+
+    const mailOptions = {
+        from: EMAIL_FROM,
+        to,
+        subject,
+        text,
+        html
+    };
+
+    return mailTransporter.sendMail(mailOptions)
+        .then(info => {
+            console.log('E-mail enviado para', to, 'messageId=', info.messageId || '(n/a)');
+            return true;
+        })
+        .catch(err => {
+            console.error('Erro ao enviar e-mail para', to, err.message || err);
+            return false;
+        });
+}
+
+// Rota para solicitar reset de senha (sem autenticação)
+app.post('/api/password-reset-request', (req, res) => {
+    const { email } = req.body;
+
+    if (!email) {
+        return res.status(400).json({ error: 'Email é obrigatório' });
+    }
+
+    db.getUserByEmail(email, (err, user) => {
+        if (err || !user) {
+            // Não revelar se o email existe ou não por segurança
+            return res.json({ success: true, message: 'Se o email existe, uma solicitação foi enviada' });
+        }
+
+        // Verificar se já existe solicitação pendente
+        const existingRequest = passwordResetRequests.find(r => r.email === email && !r.processed);
+        if (existingRequest) {
+            return res.json({ success: true, message: 'Solicitação já registrada' });
+        }
+
+        // Adicionar solicitação
+        passwordResetRequests.push({
+            id: user.id,
+            email: email,
+            userName: user.name,
+            requestedAt: new Date(),
+            processed: false
+        });
+
+            console.log(`Solicitação de reset de senha para: ${email}`);
+
+            // Notificar administrador por e-mail (se configurado)
+            if (ADMIN_EMAIL && mailTransporter) {
+                const subject = `Fluxa - Solicitação de reset de senha: ${email}`;
+                const body = `O usuário ${user.name} (${email}) solicitou reset de senha em ${new Date().toLocaleString()}.
+    Acesse o painel do administrador para resetar a senha.`;
+                sendEmail(ADMIN_EMAIL, subject, body, null).then(() => {
+                    console.log('Notificação de solicitação enviada ao administrador');
+                });
+            }
+
+            res.json({ success: true, message: 'Solicitação recebida' });
+    });
+});
+
+// Obter solicitações de reset pendentes (apenas admin)
+app.get('/api/password-reset-requests', authenticateToken, requireAdmin, (req, res) => {
+    const pendingRequests = passwordResetRequests
+        .filter(r => !r.processed)
+        .map(r => ({
+            id: r.id,
+            email: r.email,
+            userName: r.userName,
+            requestedAt: r.requestedAt
+        }));
+
+    res.json(pendingRequests);
+});
+
+// Resetar senha do usuário (apenas admin)
+app.put('/api/reset-user-password/:id', authenticateToken, requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const tempPassword = generateStrongPassword(12);
+    // Buscar usuário para obter e-mail
+    db.getUserById(id, (err, user) => {
+        if (err || !user) {
+            return res.status(404).json({ error: 'Usuário não encontrado' });
+        }
+
+        db.updateUser(id, { password: tempPassword, must_change_password: true }, (err) => {
+            if (err) {
+                return res.status(500).json({ error: 'Erro ao resetar senha' });
+            }
+
+            // Marcar solicitação como processada
+            const request = passwordResetRequests.find(r => r.id === parseInt(id) && !r.processed);
+            if (request) {
+                request.processed = true;
+            }
+
+            const instructions = 'Compartilhe esta senha temporária com o usuário de forma segura. O usuário deve alterá-la na primeira vez que fazer login.';
+
+            // Enviar e-mail ao usuário com a senha temporária, se possível
+            if (mailTransporter) {
+                const subject = 'Fluxa - Senha temporária gerada';
+                const text = `Olá ${user.name || ''},\n\nFoi gerada uma senha temporária para sua conta no Fluxa:\n\nSenha temporária: ${tempPassword}\n\n${instructions}\n\nAtenciosamente,\nEquipe Fluxa`;
+                const html = `<p>Olá ${user.name || ''},</p><p>Foi gerada uma senha temporária para sua conta no Fluxa:</p><p><strong>${tempPassword}</strong></p><p>${instructions}</p><p>Atenciosamente,<br/>Equipe Fluxa</p>`;
+
+                sendEmail(user.email, subject, text, html).then(sent => {
+                    if (sent) {
+                        return res.json({ success: true, message: 'Senha resetada e e-mail enviado ao usuário', tempPassword, instructions });
+                    } else {
+                        return res.json({ success: true, message: 'Senha resetada, porém falha ao enviar e-mail', tempPassword, instructions });
+                    }
+                });
+            } else {
+                // Sem transporte configurado, retornar senha na resposta para o admin copiar
+                return res.json({ success: true, message: 'Senha resetada com sucesso', tempPassword, instructions });
+            }
+        });
+    });
+});
+
+// Endpoint para usuário mudar sua própria senha (com autenticação)
+app.post('/api/change-password', authenticateToken, (req, res) => {
+    const { currentPassword, newPassword } = req.body;
+    const userId = req.user.id;
+
+    if (!currentPassword || !newPassword) {
+        return res.status(400).json({ error: 'Senha atual e nova senha são obrigatórias' });
+    }
+
+    if (newPassword.length < 8) {
+        return res.status(400).json({ error: 'A nova senha deve ter no mínimo 8 caracteres' });
+    }
+
+    // Buscar usuário
+    db.getUserById(userId, (err, user) => {
+        if (err || !user) {
+            return res.status(404).json({ error: 'Usuário não encontrado' });
+        }
+
+        // Validar senha atual
+        if (!db.validatePassword(currentPassword, user.password)) {
+            return res.status(401).json({ error: 'Senha atual incorreta' });
+        }
+
+        // Atualizar para nova senha e marcar que não precisa mudar mais
+        db.updateUser(userId, { password: newPassword, must_change_password: false }, (err) => {
+            if (err) {
+                return res.status(500).json({ error: 'Erro ao atualizar senha' });
+            }
+            res.json({ success: true, message: 'Senha alterada com sucesso!' });
+        });
+    });
+});
+
+// Função para gerar senha forte
+function generateStrongPassword(length = 12) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
+    let password = '';
+    for (let i = 0; i < length; i++) {
+        password += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return password;
+}
 app.get('/api/financial-data', authenticateToken, (req, res) => {
     const filters = {
         type: req.query.type,
