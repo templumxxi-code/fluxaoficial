@@ -95,7 +95,9 @@ document.addEventListener('DOMContentLoaded', () => {
         initializeParetoComparisonSelector();
         console.log('🔍 Initializing filters...');
         initializeFilters();
-        console.log('📈 Updating dashboard...');
+        console.log('� Initializing refresh button...');
+        initializeRefreshButton();
+        console.log('�📈 Updating dashboard...');
         updateDashboard();
         console.log('📅 Updating current date...');
         updateCurrentDate();
@@ -1437,6 +1439,30 @@ function showNotification(message) {
 }
 
 // Formulários
+function initializeRefreshButton() {
+    const refreshDataBtn = document.getElementById('refreshDataBtn');
+    if (!refreshDataBtn) return;
+
+    refreshDataBtn.addEventListener('click', () => {
+        refreshDataBtn.disabled = true;
+        const previousLabel = refreshDataBtn.textContent;
+        refreshDataBtn.textContent = 'Atualizando...';
+
+        loadDataFromAPI().then(() => {
+            populateCenterSelectors();
+            updateDashboard();
+            renderAllData();
+            showNotification('Dados atualizados com sucesso.');
+        }).catch(error => {
+            console.error('Erro ao atualizar dados:', error);
+            alert('Não foi possível atualizar os dados. Verifique sua conexão e tente novamente.');
+        }).finally(() => {
+            refreshDataBtn.disabled = false;
+            refreshDataBtn.textContent = previousLabel;
+        });
+    });
+}
+
 function initializeForms() {
     // Form Receita
     document.getElementById('formReceita').addEventListener('submit', (e) => {
@@ -1628,6 +1654,7 @@ function initializeForms() {
                 appState.centrosFinanceiros.push(centroData);
             }
 
+            populateCenterSelectors();
             closeAllModals();
             updateDashboard();
             renderCentros();
