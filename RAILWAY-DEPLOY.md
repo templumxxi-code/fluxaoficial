@@ -16,7 +16,7 @@
 1. Clique em **"New Project"**
 2. Selecione **"Deploy from GitHub"**
 3. **Autorize Railway** a acessar seu GitHub
-4. **Procure por:** `furrieltubarao-arch/fluxa-sistema-financeiro`
+4. **Procure por:** `templumxxi-code/fluxaoficial` ou pelo repositório que você estiver usando
 5. **Selecione o repositório**
 6. Clique em **"Deploy"**
 
@@ -24,19 +24,37 @@
 
 Railway vai detectar automaticamente:
 - ✅ Node.js (pelo package.json)
-- ✅ Porta 3000 (pelo server.js)
+- ✅ Porta configurada via `process.env.PORT`
 - ✅ Comando start: `npm start`
 
 ## 📋 PASSO 4: CONFIGURAR VARIÁVEIS DE AMBIENTE
 
 1. Vá na aba **"Variables"** do seu projeto
 2. Clique em **"Add Variable"**
-3. Adicione estas 3 variáveis:
+3. Adicione estas variáveis obrigatórias:
 
 ```
-PORT=3000
 JWT_SECRET=fluxa-secret-key-2024-production-change-this-123456789
 NODE_ENV=production
+```
+
+4. Se o Railway não criar automaticamente, adicione também:
+
+```
+DATABASE_URL=postgresql://user:password@host:port/database
+```
+
+> Se você usar o plugin de PostgreSQL da Railway, ele geralmente gera `DATABASE_URL` automaticamente.
+
+5. Se quiser enviar e-mails pelo sistema, configure:
+
+```
+SMTP_HOST=
+SMTP_PORT=
+SMTP_USER=
+SMTP_PASS=
+EMAIL_FROM=noreply@fluxa.com
+ADMIN_EMAIL=seu-email-de-admin@dominio.com
 ```
 
 ## 📋 PASSO 5: DEPLOY AUTOMÁTICO
